@@ -1,31 +1,38 @@
 import { Transacao } from './types';
+import { getSupabase } from './supabase';
 
-const STORAGE_KEY = 'app_financeiro_transacoes';
+export async function getTransacoes(): Promise<Transacao[]> {
+  const { data, error } = await getSupabase()
+    .from('transacoes')
+    .select('*')
+    .order('data', { ascending: false });
 
-export function getTransacoes(): Transacao[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const data = localStorage.getItem(STORAGE_KEY);
-    return data ? JSON.parse(data) : [];
-  } catch {
-    return [];
-  }
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    tipo: row.tipo,
+    descricao: row.descricao,
+    valor: row.valor,
+    categoria: row.categoria,
+    data: row.data,
+  }));
 }
 
-export function salvarTransacoes(transacoes: Transacao[]): void {
-  if (typeof window === 'undefined') return;
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(transacoes));
+export async function adicionarTransacao(
+  transacao: Omit<Transacao, 'id'>
+): Promise<Transacao> {
+  const { data, error } = await getSupabase()
+    .from('transacoes')
+    .insert([transacao])
+    .select()
+    .single();
+
+  if (error) throw error;
+  return data as Transacao;
 }
 
-export function adicionarTransacao(transacao: Transacao): Transacao[] {
-  const lista = getTransacoes();
-  const atualizada = [transacao, ...lista];
-  salvarTransacoes(atualizada);
-  return atualizada;
-}
-
-export function removerTransacao(id: string): Transacao[] {
-  const lista = getTransacoes().filter((t) => t.id !== id);
-  salvarTransacoes(lista);
-  return lista;
+export async function removerTransacao(id: string): Promise<void> {
+  const { error } = await getSupabase().from('transacoes').delete().eq('id', id);
+  if (error) throw error;
 }

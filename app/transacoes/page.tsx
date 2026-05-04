@@ -1,5 +1,7 @@
 'use client';
 
+export const dynamic = 'force-dynamic';
+
 import { useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Transacao, TipoTransacao } from '@/lib/types';
@@ -13,26 +15,40 @@ function TransacoesConteudo() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const [transacoes, setTransacoes] = useState<Transacao[]>([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [mostrarForm, setMostrarForm] = useState(false);
   const [filtroTipo, setFiltroTipo] = useState<TipoTransacao | 'todos'>('todos');
 
   useEffect(() => {
-    setTransacoes(getTransacoes());
+    getTransacoes()
+      .then(setTransacoes)
+      .catch(() => setErro('Erro ao carregar transações.'))
+      .finally(() => setCarregando(false));
+
     if (searchParams.get('nova') === '1') {
       setMostrarForm(true);
       router.replace('/transacoes');
     }
   }, [searchParams, router]);
 
-  function handleSalvar(t: Transacao) {
-    const atualizadas = adicionarTransacao(t);
-    setTransacoes(atualizadas);
-    setMostrarForm(false);
+  async function handleSalvar(t: Omit<Transacao, 'id'>) {
+    try {
+      const nova = await adicionarTransacao(t);
+      setTransacoes((prev) => [nova, ...prev]);
+      setMostrarForm(false);
+    } catch {
+      setErro('Erro ao salvar transação.');
+    }
   }
 
-  function handleRemover(id: string) {
-    const atualizadas = removerTransacao(id);
-    setTransacoes(atualizadas);
+  async function handleRemover(id: string) {
+    try {
+      await removerTransacao(id);
+      setTransacoes((prev) => prev.filter((t) => t.id !== id));
+    } catch {
+      setErro('Erro ao remover transação.');
+    }
   }
 
   const filtradas =
@@ -53,11 +69,16 @@ function TransacoesConteudo() {
         </button>
       </div>
 
+      {erro && (
+        <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 text-sm">
+          {erro}
+        </div>
+      )}
+
       {mostrarForm && (
         <FormTransacao onSalvar={handleSalvar} onCancelar={() => setMostrarForm(false)} />
       )}
 
-      {/* Filtro */}
       <div className="flex gap-2">
         {(['todos', 'receita', 'despesa'] as const).map((f) => (
           <button
@@ -74,7 +95,11 @@ function TransacoesConteudo() {
         ))}
       </div>
 
-      <ListaTransacoes transacoes={filtradas} onRemover={handleRemover} />
+      {carregando ? (
+        <div className="text-sm text-gray-400 py-4">Carregando...</div>
+      ) : (
+        <ListaTransacoes transacoes={filtradas} onRemover={handleRemover} />
+      )}
     </div>
   );
 }

@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import { Transacao, TipoTransacao, CATEGORIAS_RECEITA, CATEGORIAS_DESPESA } from '@/lib/types';
-import { gerarId } from '@/lib/utils';
 
 interface Props {
-  onSalvar: (t: Transacao) => void;
+  onSalvar: (t: Omit<Transacao, 'id'>) => void;
   onCancelar: () => void;
 }
 
@@ -23,7 +22,6 @@ export default function FormTransacao({ onSalvar, onCancelar }: Props) {
     if (!descricao || !valor || !categoria) return;
 
     onSalvar({
-      id: gerarId(),
       tipo,
       descricao: descricao.trim(),
       valor: parseFloat(valor),
